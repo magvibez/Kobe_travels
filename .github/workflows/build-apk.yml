@@ -1,4 +1,4 @@
-name: Buname: Build Kobe Travels APK
+name: Build Kobe Travels APK
 on:
   workflow_dispatch:
 jobs:
