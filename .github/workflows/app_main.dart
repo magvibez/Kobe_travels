@@ -346,4 +346,13 @@ Terms of Booking - Kobe Travels
 class InfoScreen extends StatelessWidget {
   final String title, body;
   const InfoScreen({super.key, required this.title, required this.body});
-  @override Widget build(BuildC
+  @override Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Text(body),
+      ),
+    );
+  }
+}
