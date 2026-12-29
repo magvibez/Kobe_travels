@@ -1,4 +1,4 @@
-name: Build Kobe Travels APK
+name: Buname: Build Kobe Travels APK
 on:
   workflow_dispatch:
 jobs:
@@ -12,7 +12,7 @@ jobs:
       - name: Create Flutter project
         run: |
           flutter create --org com.kobetravels --project-name kobe_travels app
-                    cp .github/workflows/app_main.dart app/lib/main.dart
+          cp .github/workflows/app_main.dart app/lib/main.dart
       - name: Build APK
         working-directory: app
         run: |
