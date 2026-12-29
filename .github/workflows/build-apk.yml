@@ -1,1 +1,25 @@
-
+name: Build Kobe Travels APK
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Create Flutter project
+        run: |
+          flutter create --org com.kobetravels --project-name kobe_travels app
+          cp app_main.dart app/lib/main.dart
+      - name: Build APK
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build apk --release
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kobe-travels-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
