@@ -1,0 +1,158 @@
+import 'package:flutter/material.dart';
+void main() => runApp(const KobeApp());
+const green = Color(0xFF0B6B3A);
+const cities = ['Lagos','Abuja','Port Harcourt','Benin','Asaba','Enugu','Owerri','Uyo','Kano','Ibadan'];
+const airlines = [
+  {'name':'Air Peace','time':'07:00 - 08:15','price':95000,'bag':'20kg checked + 7kg hand'},
+  {'name':'Ibom Air','time':'09:30 - 10:45','price':102000,'bag':'20kg checked + 7kg hand'},
+  {'name':'United Nigeria','time':'13:00 - 14:10','price':88000,'bag':'15kg checked + 7kg hand'},
+  {'name':'Aero Contractors','time':'16:20 - 17:35','price':91000,'bag':'20kg checked + 7kg hand'},
+];
+String money(int v) => 'NGN ${v.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}';
+List<Map<String,dynamic>> myBookings = [];
+double fareFactor(int a,int c,int i) => a + c*0.75 + i*0.10;
+String paxLabel(int a,int c,int i) => '$a Adult${a>1?'s':''}${c>0?', $c Child${c>1?'ren':''}':''}${i>0?', $i Infant${i>1?'s':''}':''}';
+
+class KobeApp extends StatelessWidget {
+  const KobeApp({super.key});
+  @override Widget build(BuildContext c) => MaterialApp(debugShowCheckedModeBanner:false,
+    title:'Kobe Travels', theme:ThemeData(colorSchemeSeed:green,useMaterial3:true),
+    home:const WelcomeScreen());
+}
+class WelcomeScreen extends StatelessWidget {
+  const WelcomeScreen({super.key});
+  @override Widget build(BuildContext c) => Scaffold(body:SafeArea(child:Padding(
+    padding:const EdgeInsets.all(24),
+    child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+      const CircleAvatar(radius:44,backgroundColor:green,child:Text('K',style:TextStyle(fontSize:44,color:Colors.white,fontWeight:FontWeight.bold))),
+      const SizedBox(height:16),
+      const Text('Kobe Travels',style:TextStyle(fontSize:32,fontWeight:FontWeight.bold,color:green)),
+      const Text('Book local Nigerian flights, no stress.',textAlign:TextAlign.center),
+      const SizedBox(height:32),
+      SizedBox(width:double.infinity,child:FilledButton(
+        onPressed:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const SearchScreen(guest:true))),
+        child:const Padding(padding:EdgeInsets.all(14),child:Text('Continue as Guest')))),
+      const SizedBox(height:12),
+      SizedBox(width:double.infinity,child:OutlinedButton(
+        onPressed:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const LoginScreen())),
+        child:const Padding(padding:EdgeInsets.all(14),child:Text('Login with Phone Number')))),
+      const SizedBox(height:24),
+      Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+        TextButton(onPressed:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const InfoScreen(title:'Privacy Policy',body:privacyText))),child:const Text('Privacy Policy')),
+        const Text('|'),
+        TextButton(onPressed:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const InfoScreen(title:'Terms of Booking',body:termsText))),child:const Text('Terms')),
+      ]),
+    ]))));
+}
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+  @override State<LoginScreen> createState()=>_LoginState();
+}
+class _LoginState extends State<LoginScreen> {
+  final phone=TextEditingController();
+  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Login')),
+    body:Padding(padding:const EdgeInsets.all(20),child:Column(children:[
+      TextField(controller:phone,keyboardType:TextInputType.phone,
+        decoration:const InputDecoration(labelText:'Phone number',hintText:'0803 000 0000',border:OutlineInputBorder())),
+      const SizedBox(height:16),
+      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){
+        if(phone.text.trim().length<10){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('Enter a valid phone number')));return;}
+        Navigator.pushReplacement(c,MaterialPageRoute(builder:(_)=>const SearchScreen(guest:false)));
+      },child:const Padding(padding:EdgeInsets.all(14),child:Text('Send OTP / Continue')))),
+      const SizedBox(height:12),
+      const Text('Test version: OTP login with Firebase will be activated in the next update.',textAlign:TextAlign.center),
+    ])));
+}
+class SearchScreen extends StatefulWidget {
+  final bool guest; const SearchScreen({super.key,required this.guest});
+  @override State<SearchScreen> createState()=>_SearchState();
+}
+class _SearchState extends State<SearchScreen> {
+  String from='Benin',to='Lagos'; bool roundTrip=false;
+  int adults=1,children=0,infants=0;
+  DateTime date=DateTime.now().add(const Duration(days:7));
+  DateTime returnDate=DateTime.now().add(const Duration(days:14));
+  Future<void> pickDate(bool isReturn) async {
+    final d=await showDatePicker(context:context,initialDate:isReturn?returnDate:date,
+      firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)));
+    if(d!=null) setState(()=>isReturn?returnDate=d:date=d);
+  }
+  String fmt(DateTime d)=>'${d.day}/${d.month}/${d.year}';
+  Widget paxRow(String t,String s,int v,VoidCallback minus,VoidCallback plus)=>Row(
+    mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(t,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+        Text(s,style:const TextStyle(fontSize:12,color:Colors.grey))])),
+      IconButton(onPressed:minus,icon:const Icon(Icons.remove_circle_outline)),
+      Text('$v',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+      IconButton(onPressed:plus,icon:const Icon(Icons.add_circle_outline))]);
+  @override Widget build(BuildContext c)=>Scaffold(
+    appBar:AppBar(title:Text(widget.guest?'Kobe Travels - Guest':'Kobe Travels'),actions:[
+      IconButton(icon:const Icon(Icons.receipt_long),tooltip:'My Bookings',
+        onPressed:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const BookingsScreen())))]),
+    body:ListView(padding:const EdgeInsets.all(20),children:[
+      const Text('Where are you flying?',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
+      const SizedBox(height:16),
+      SegmentedButton<bool>(segments:const[
+        ButtonSegment(value:false,label:Text('One-way')),
+        ButtonSegment(value:true,label:Text('Round-trip'))],
+        selected:{roundTrip},onSelectionChanged:(s)=>setState(()=>roundTrip=s.first)),
+      const SizedBox(height:16),
+      DropdownButtonFormField<String>(value:from,decoration:const InputDecoration(labelText:'From',border:OutlineInputBorder()),
+        items:cities.map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),
+        onChanged:(v)=>setState(()=>from=v!)),
+      IconButton(onPressed:()=>setState((){final t=from;from=to;to=t;}),icon:const Icon(Icons.swap_vert,color:green)),
+      DropdownButtonFormField<String>(value:to,decoration:const InputDecoration(labelText:'To',border:OutlineInputBorder()),
+        items:cities.map((e)=>DropdownMenuItem(value:e,child:Text(e))).toList(),
+        onChanged:(v)=>setState(()=>to=v!)),
+      const SizedBox(height:12),
+      ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8),side:const BorderSide(color:Colors.grey)),
+        leading:const Icon(Icons.calendar_month),title:Text('Departure: ${fmt(date)}'),onTap:()=>pickDate(false)),
+      if(roundTrip)...[const SizedBox(height:12),
+        ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(8),side:const BorderSide(color:Colors.grey)),
+          leading:const Icon(Icons.calendar_month),title:Text('Return: ${fmt(returnDate)}'),onTap:()=>pickDate(true))],
+      const SizedBox(height:12),
+      const Text('Passengers',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+      paxRow('Adults','12 years and above, 100% fare',adults,
+        ()=>setState((){if(adults>1&&adults-1>=infants)adults--;}),
+        ()=>setState((){if(adults+children<9)adults++;})),
+      paxRow('Children','2 to 11 years, own seat, 75% fare',children,
+        ()=>setState((){if(children>0)children--;}),
+        ()=>setState((){if(adults+children<9)children++;})),
+      paxRow('Infants','Under 2 years, on lap, 10% fare',infants,
+        ()=>setState((){if(infants>0)infants--;}),
+        ()=>setState((){if(infants<adults)infants++;})),
+      const Text('Age on travel date. Maximum 1 infant per adult. Birth certificate may be requested for children and infants.',
+        style:TextStyle(fontSize:12,color:Colors.grey)),
+      const SizedBox(height:20),
+      FilledButton(onPressed:(){
+        if(from==to){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('Departure and destination cannot be the same')));return;}
+        Navigator.push(c,MaterialPageRoute(builder:(_)=>ResultsScreen(from:from,to:to,
+          date:fmt(date),returnDate:roundTrip?fmt(returnDate):null,travelDate:date,
+          adults:adults,children:children,infants:infants)));
+      },child:const Padding(padding:EdgeInsets.all(14),child:Text('Search Flights'))),
+    ]));
+}
+class ResultsScreen extends StatelessWidget {
+  final String from,to,date; final String? returnDate; final DateTime travelDate;
+  final int adults,children,infants;
+  const ResultsScreen({super.key,required this.from,required this.to,required this.date,
+    this.returnDate,required this.travelDate,required this.adults,required this.children,required this.infants});
+  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:Text('$from to $to')),
+    body:ListView(padding:const EdgeInsets.all(16),children:[
+      Text('Departure: $date${returnDate!=null?'  Return: $returnDate':''}\n${paxLabel(adults,children,infants)}'),
+      const SizedBox(height:12),
+      ...airlines.map((a){
+        final total=((a['price'] as int)*fareFactor(adults,children,infants)*(returnDate!=null?2:1)).round();
+        return Card(child:ListTile(leading:const Icon(Icons.flight,color:green),
+          title:Text('${a['name']}  ${a['time']}',style:const TextStyle(fontWeight:FontWeight.bold)),
+          subtitle:Text('$from to $to\nBaggage: ${a['bag']}\nAdult 100%, Child 75%, Infant 10%\nFinal price: ${money(total)}'),
+          isThreeLine:true,trailing:const Icon(Icons.arrow_forward_ios,size:16),
+          onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>PassengerScreen(
+            from:from,to:to,date:date,returnDate:returnDate,travelDate:travelDate,
+            adults:adults,children:children,infants:infants,airline:a['name'] as String,
+            time:a['time'] as String,bag:a['bag'] as String,total:total)))));
+      }),
+      const Text('Prices shown are test prices until live airline API is connected. Final price is confirmed before payment.'),
+    ]));
+}
